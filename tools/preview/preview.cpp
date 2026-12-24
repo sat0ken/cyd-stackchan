@@ -56,6 +56,7 @@ static void checkTouch(int n, int col, int row) {
     const int dx = col - s % n, dy = row - s / n;
     check(p.surprised == (dx == 0 && dy == 0), "only the touched face is surprised");
     auto toward = [](float v, int d) { return d == 0 ? fabsf(v) < 0.1f : v * d > 0.5f; };
+    check(!stage.talking(), "no speech balloon while touched");
     check(toward(p.turnH, dx) && toward(p.turnV, dy), "others turn to the touched place");
   }
 }

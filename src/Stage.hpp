@@ -44,8 +44,7 @@ class Stage {
       touched_ = id;
       actors_[id].jumpAt = now;
       actors_[id].jumping = true;
-      speaker_ = id;
-      text_ = kCharacters[id].cry;
+      stopTalk();  // 話の途中でも黙って驚く
     }
     attending_ = true;
     attendEnd_ = now + kAfterTouchMs;
@@ -138,6 +137,7 @@ class Stage {
 
   // ---- 描画 ----
   int tileCount() const { return grid() * grid(); }
+  bool talking() const { return text_ != nullptr; }
   const Pose& poseAt(int slot) const { return actors_[charAt(slot)].pose; }
 
   // slot番目の顔を描き、kStripH 行ずつ push(x, y, w, h, pixels) に渡す。

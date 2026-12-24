@@ -1,6 +1,6 @@
 // 表示する顔の一覧。
 // 顔はすべてスタックチャン公式ライブラリ m5stack-avatar (MIT) の標準の顔で、
-// パーツも配置も同ライブラリの Face() の既定値と同じ。色とセリフだけを変えている。
+// パーツも配置も同ライブラリの Face() の既定値と同じ。色だけを変えている。
 //
 // Face クラス自体は「1つの顔が画面全体を使う」前提の描画をするため使わず、
 // 目・口・効果のパーツを直接 320x240 のキャンバスへ描く。
@@ -26,20 +26,19 @@ struct Pose {
 
 struct Character {
   uint32_t bg, main;  // 背景と顔の色 0xRRGGBB
-  const char* cry;    // タッチされて驚いた時の声
 };
 
 // 先頭4つが起動時の2x2画面、5〜8番目が2ページ目、9つ全部が3x3画面に並ぶ
 constexpr Character kCharacters[] = {
-    {0x000000, 0xFFFFFF, "わっ！"},  // 黒
-    {0xFF9A1F, 0x2A1400, "ひゃっ！"},    // オレンジ
-    {0x8FE8C8, 0x0B3B30, "うわっ！"},    // ミント
-    {0xFFB3CC, 0x5A1030, "きゃっ！"},    // ピンク
-    {0x2456C8, 0xFFFFFF, "おっと！"},    // 青
-    {0xFFF0CC, 0x3A2418, "えっ！？"},    // クリーム
-    {0xC4B2F0, 0x33235C, "びくっ！"},    // ラベンダー
-    {0xC8322E, 0xFFFFFF, "おおっ！"},    // 赤
-    {0xFFD84A, 0x33260A, "ひゃー！"},    // 黄
+    {0x000000, 0xFFFFFF},  // 黒
+    {0xFF9A1F, 0x2A1400},  // オレンジ
+    {0x8FE8C8, 0x0B3B30},  // ミント
+    {0xFFB3CC, 0x5A1030},  // ピンク
+    {0x2456C8, 0xFFFFFF},  // 青
+    {0xFFF0CC, 0x3A2418},  // クリーム
+    {0xC4B2F0, 0x33235C},  // ラベンダー
+    {0xC8322E, 0xFFFFFF},  // 赤
+    {0xFFD84A, 0x33260A},  // 黄
 };
 constexpr int kCharacterCount = sizeof(kCharacters) / sizeof(kCharacters[0]);
 
