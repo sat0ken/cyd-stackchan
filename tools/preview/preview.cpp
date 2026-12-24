@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 #include "../../src/Stage.hpp"
+#include "../../src/TouchFilter.hpp"
 
 static std::vector<uint8_t> screen(320 * 240 * 3);
 static std::vector<int> hits(320 * 240);
@@ -59,7 +60,28 @@ static void checkTouch(int n, int col, int row) {
   }
 }
 
+// 無接触時の値を「触れた」と誤判定しないことを確かめる
+static void checkTouchFilter() {
+  using cyd::TouchFilter;
+  auto touched = [](cyd::TouchSample v, int noisy = 0) {
+    cyd::TouchSample s[TouchFilter::kSamples];
+    for (int i = 0; i < TouchFilter::kSamples; ++i)
+      s[i] = i < noisy ? cyd::TouchSample{2000, 2000, 700, 1900} : v;
+    int x, y;
+    return TouchFilter::decide(s, x, y) && x == v.x && y == v.y;
+  };
+  check(!touched({0, 4095, 0, 3600}), "idle x=0 y=4095 (top right)");
+  check(!touched({0, 0, 0, 0}), "idle all 0");
+  check(!touched({4095, 4095, 4095, 4095}), "idle all 1");
+  check(!touched({2000, 2000, 0, 4095}), "no pressure");
+  check(!touched({0, 4095, 0, 3600}, 2), "idle with 2 noisy samples");
+  check(touched({2000, 2000, 700, 1900}), "center");
+  check(touched({350, 3650, 500, 2500}), "top right corner");
+  check(touched({3850, 250, 500, 2500}), "bottom left corner");
+}
+
 int main(int argc, char** argv) {
+  checkTouchFilter();
   dir = argc > 1 ? argv[1] : ".";
   if (!stage.begin(now_ms, 12345)) return 1;
   run(1000); save("view1");

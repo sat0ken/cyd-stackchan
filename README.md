@@ -30,6 +30,10 @@ pio run -e cyd -t upload
 
 書き込みが始まらないときは、BOOT を押しながら RESET を押して離し、もう一度実行してください。
 
+### 触っていないのに反応するとき
+
+シリアルモニタ(115200bps)に、触れたと判定した座標 `touch (x, y)` と、5秒ごとのタッチの生値 `touch raw ...` が出ます。
+
 ### 基板の種類
 
 データシートの液晶は ILI9341 ですが、ST7789 を載せた派生基板(USB端子が2つのものに多い)もあります。色や向きがおかしいときは、こちらを試してください。
@@ -60,6 +64,7 @@ esptool --chip esp32 write-flash 0x0 cyd-stackchan-cyd.bin
 |---|---|
 | `src/main.cpp` | 初期化、タッチとボタンの処理 |
 | `src/CydDisplay.hpp` | 液晶(ILI9341 / ST7789)、タッチ(XPT2046)、バックライト |
+| `src/TouchFilter.hpp` | 触れているかどうかの判定 |
 | `src/Characters.hpp` | 顔の色とセリフの一覧、公式パーツの描画 |
 | `src/Stage.hpp` | レイアウト、会話、表情、縮小描画 |
 | `tools/preview/` | 同じ描画コードを PC で動かして画像に書き出す確認用ツール |
@@ -68,4 +73,4 @@ esptool --chip esp32 write-flash 0x0 cyd-stackchan-cyd.bin
 
 - m5stack-avatar (MIT, Shinya Ishikawa)
 - M5GFX / M5Unified (MIT, M5Stack)
-- ピン定義と ILI9341 初期化コマンド: LovyanGFX (FreeBSD License, lovyan03)
+- ピン定義、ILI9341 初期化コマンド、タッチの判定式: LovyanGFX (FreeBSD License, lovyan03)

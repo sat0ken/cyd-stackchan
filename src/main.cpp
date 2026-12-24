@@ -27,6 +27,7 @@ static void pollTouch(uint32_t now) {
       startX = x;
       startY = y;
       if (ignore) stage.toggleSolo(x, y);
+      Serial.printf("touch (%d, %d)\n", x, y);
     }
     lastSeen = now;
     if (!ignore) stage.touch(x, y, now);
@@ -89,7 +90,9 @@ void loop() {
   static uint32_t frames = 0, last = 0;
   ++frames;
   if (now - last >= 5000) {
-    Serial.printf("%.1f fps\n", frames * 1000.0f / (now - last));
+    const cyd::TouchSample& t = display.lastTouchSample();
+    Serial.printf("%.1f fps  touch raw x=%d y=%d z1=%d z2=%d\n",
+                  frames * 1000.0f / (now - last), t.x, t.y, t.z1, t.z2);
     frames = 0;
     last = now;
   }

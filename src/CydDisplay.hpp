@@ -7,6 +7,7 @@
 #include <M5GFX.h>
 #include <lgfx/v1/panel/Panel_LCD.hpp>
 #include <lgfx/v1/panel/Panel_ST7789.hpp>
+#include "TouchFilter.hpp"
 
 namespace cyd {
 
@@ -72,32 +73,31 @@ struct TouchXPT2046 : public lgfx::ITouch {
   uint_fast8_t getTouchRaw(lgfx::touch_point_t* tp, uint_fast8_t count) override {
     if (!_inited || count == 0) return 0;
     tp->size = 0;
-    int xs[5], ys[5];
+    TouchSample s[TouchFilter::kSamples];
     digitalWrite(_cfg.pin_cs, LOW);
-    int before = pressure();
-    if (before > kMinPressure) {
-      sample(0x90);  // 切替直後の1回目は安定しないので捨てる
-      for (int i = 0; i < 5; ++i) {
-        ys[i] = sample(0x90);
-        xs[i] = sample(0xD0);
-      }
+    for (TouchSample& v : s) {
+      // 末尾の 1 は測定の合間も回路を動かしたままにする指定。0 にすると X+ が
+      // 電源側へ引き上げられ、Y の測定値が乱れる
+      v.y = sample(0x91);
+      v.z1 = sample(0xB1);
+      v.x = sample(0xD1);
+      v.z2 = sample(0xC1);
     }
-    int after = before > kMinPressure ? pressure() : 0;
     sample(0x80);  // 省電力状態へ戻す
     digitalWrite(_cfg.pin_cs, HIGH);
-    if (after <= kMinPressure) return 0;  // 離しかけの値は座標が飛ぶので使わない
-    std::sort(xs, xs + 5);
-    std::sort(ys, ys + 5);
-    tp->x = xs[2];
-    tp->y = ys[2];
+    last_ = s[TouchFilter::kSamples / 2];
+
+    int x, y;
+    if (!TouchFilter::decide(s, x, y)) return 0;
+    tp->x = x;
+    tp->y = y;
     tp->size = 1;
     return 1;
   }
+  const TouchSample& last() const { return last_; }  // 診断用の生値
 
  private:
-  static constexpr int kMinPressure = 400;
-
-  int pressure() { return sample(0xB1) + 4095 - sample(0xC1); }
+  TouchSample last_ = {};
 
   int sample(uint8_t cmd) {
     for (int i = 7; i >= 0; --i) {
@@ -131,6 +131,8 @@ class Display : public lgfx::LGFX_Device {
   TouchXPT2046 touch_;
 
  public:
+  const TouchSample& lastTouchSample() const { return touch_.last(); }
+
   Display() {
     {
       auto c = bus_.config();
