@@ -1,0 +1,51 @@
+name: Build firmware
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        env: [cyd, cyd_st7789]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Cache PlatformIO
+        uses: actions/cache@v6
+        with:
+          path: ~/.platformio
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+
+      - name: Install PlatformIO
+        run: pip install platformio==6.2.0
+
+      - name: Build
+        run: pio run -e ${{ matrix.env }}
+
+      # ブートローダ等を含む一体型。0x0 番地にそのまま書き込める
+      - name: Collect firmware
+        run: cp .pio/build/${{ matrix.env }}/firmware.factory.bin cyd-stackchan-${{ matrix.env }}.bin
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cyd-stackchan-${{ matrix.env }}
+          path: cyd-stackchan-${{ matrix.env }}.bin
+          if-no-files-found: error

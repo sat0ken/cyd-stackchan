@@ -69,10 +69,10 @@ class Stage {
       }
       a.pose.eyeOpen = 1;
       if (a.blinking) {
-        const int t = now - a.blinkAt;  // 80ms閉じ → 60ms静止 → 100ms開く
+        const int t = now - a.blinkAt;  // 80ms閉じ → 120ms静止 → 100ms開く
         if (t < 80) a.pose.eyeOpen = 1 - t / 80.0f;
-        else if (t < 140) a.pose.eyeOpen = 0;
-        else if (t < 240) a.pose.eyeOpen = (t - 140) / 100.0f;
+        else if (t < 200) a.pose.eyeOpen = 0;
+        else if (t < 300) a.pose.eyeOpen = (t - 200) / 100.0f;
         else a.blinking = false;
       }
 
@@ -139,6 +139,8 @@ class Stage {
     pal[C_MAIN] = rgb565(ch.main);
     pal[C_CHEEK] = rgb565(ch.cheek);
     pal[C_TEXT] = rgb565(0x202020);
+    pal[C_RED] = rgb565(0xE8403A);
+    pal[C_IRIS] = rgb565(0x019E73);
 
     const int x0 = edge(slot % n, n), w = edge(slot % n + 1, n) - x0;
     const int h = kScreenH / n, y0 = (slot / n) * h;
