@@ -130,17 +130,14 @@ class Stage {
     Actor& a = actors_[id];
     const Character& ch = kCharacters[id];
     const bool talking = id == speaker_ && text_;
-    artist_.draw(canvas_, ch.kind, a.pose, !talking);
+    artist_.draw(canvas_, a.pose, !talking);
     if (talking) drawBalloon(n);
 
     uint16_t pal[16];
     for (auto& v : pal) v = rgb565(0xFFFFFF);
     pal[C_BG] = rgb565(ch.bg);
     pal[C_MAIN] = rgb565(ch.main);
-    pal[C_CHEEK] = rgb565(ch.cheek);
     pal[C_TEXT] = rgb565(0x202020);
-    pal[C_RED] = rgb565(0xE8403A);
-    pal[C_IRIS] = rgb565(0x019E73);
 
     const int x0 = edge(slot % n, n), w = edge(slot % n + 1, n) - x0;
     const int h = kScreenH / n, y0 = (slot / n) * h;
