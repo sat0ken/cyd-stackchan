@@ -75,17 +75,12 @@ struct TouchXPT2046 : public lgfx::ITouch {
     tp->size = 0;
     TouchSample s[TouchFilter::kSamples];
     digitalWrite(_cfg.pin_cs, LOW);
-    for (TouchSample& v : s) {
-      // 末尾の 1 は測定の合間も回路を動かしたままにする指定。0 にすると X+ が
-      // 電源側へ引き上げられ、Y の測定値が乱れる
-      v.y = sample(0x91);
-      v.z1 = sample(0xB1);
-      v.x = sample(0xD1);
-      v.z2 = sample(0xC1);
-    }
-    sample(0x80);  // 省電力状態へ戻す
+    for (TouchSample& v : s) v = xptRead(*this);
+    xptMeasure(*this, 0x80);  // 省電力状態へ戻す
     digitalWrite(_cfg.pin_cs, HIGH);
-    last_ = s[TouchFilter::kSamples / 2];
+    const TouchSample& m = s[TouchFilter::kSamples / 2];
+    if (!hasPeak_ || m.z1 - m.z2 > peak_.z1 - peak_.z2) peak_ = m;
+    hasPeak_ = true;
 
     int x, y;
     if (!TouchFilter::decide(s, x, y)) return 0;
@@ -94,30 +89,25 @@ struct TouchXPT2046 : public lgfx::ITouch {
     tp->size = 1;
     return 1;
   }
-  const TouchSample& last() const { return last_; }  // 診断用の生値
-
- private:
-  TouchSample last_ = {};
-
-  int sample(uint8_t cmd) {
-    for (int i = 7; i >= 0; --i) {
-      digitalWrite(_cfg.pin_mosi, (cmd >> i) & 1);
-      clock();
-    }
-    clock();  // BUSY
-    int v = 0;
-    for (int i = 0; i < 12; ++i) {
-      v = (v << 1) | digitalRead(_cfg.pin_miso);
-      clock();
-    }
-    return v;
+  // 診断用: 前回呼んでから最も強く押された時の生値
+  TouchSample takePeak() {
+    hasPeak_ = false;
+    return peak_;
   }
+
+  // xptMeasure() から使うピン操作
+  void mosi(bool v) { digitalWrite(_cfg.pin_mosi, v); }
+  bool miso() { return digitalRead(_cfg.pin_miso); }
   void clock() {
     digitalWrite(_cfg.pin_sclk, HIGH);
     delayMicroseconds(1);
     digitalWrite(_cfg.pin_sclk, LOW);
     delayMicroseconds(1);
   }
+
+ private:
+  TouchSample peak_ = {};
+  bool hasPeak_ = false;
 };
 
 class Display : public lgfx::LGFX_Device {
@@ -131,7 +121,7 @@ class Display : public lgfx::LGFX_Device {
   TouchXPT2046 touch_;
 
  public:
-  const TouchSample& lastTouchSample() const { return touch_.last(); }
+  TouchSample takeTouchPeak() { return touch_.takePeak(); }
 
   Display() {
     {

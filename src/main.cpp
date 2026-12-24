@@ -90,7 +90,7 @@ void loop() {
   static uint32_t frames = 0, last = 0;
   ++frames;
   if (now - last >= 5000) {
-    const cyd::TouchSample& t = display.lastTouchSample();
+    const cyd::TouchSample t = display.takeTouchPeak();
     Serial.printf("%.1f fps  touch raw x=%d y=%d z1=%d z2=%d\n",
                   frames * 1000.0f / (now - last), t.x, t.y, t.z1, t.z2);
     frames = 0;

@@ -60,6 +60,40 @@ static void checkTouch(int n, int col, int row) {
   }
 }
 
+// XPT2046 の通信を1クロックずつ模擬する。開始ビット (1) は、待機中か
+// 変換開始から15クロック以降に受け付ける
+struct FakeXpt {
+  cyd::TouchSample v;
+  int n = -1, cmd = 0, out = 0, left = 0;
+  bool din = false, dout = false;
+
+  void mosi(bool b) { din = b; }
+  bool miso() const { return dout; }
+  void clock() {
+    if ((n < 0 || n >= 15) && din) n = cmd = 0;
+    if (n >= 0 && ++n <= 8) cmd = cmd << 1 | din;
+    if (n == 8) {
+      const int ch = (cmd >> 4) & 7;
+      out = ch == 1 ? v.y : ch == 3 ? v.z1 : ch == 4 ? v.z2 : ch == 5 ? v.x : 0;
+      left = 12;
+      dout = false;
+    } else {
+      dout = left > 0 && (out >> --left & 1);
+    }
+  }
+};
+static void checkTouchProtocol() {
+  for (cyd::TouchSample v : {cyd::TouchSample{2000, 1500, 700, 1900},
+                             cyd::TouchSample{0, 4095, 0, 3600},
+                             cyd::TouchSample{3967, 129, 4095, 1}}) {
+    FakeXpt chip{v};
+    for (int i = 0; i < 20; ++i) {
+      const cyd::TouchSample r = cyd::xptRead(chip);
+      check(r.x == v.x && r.y == v.y && r.z1 == v.z1 && r.z2 == v.z2, "XPT2046 protocol");
+    }
+  }
+}
+
 // 無接触時の値を「触れた」と誤判定しないことを確かめる
 static void checkTouchFilter() {
   using cyd::TouchFilter;
@@ -81,6 +115,7 @@ static void checkTouchFilter() {
 }
 
 int main(int argc, char** argv) {
+  checkTouchProtocol();
   checkTouchFilter();
   dir = argc > 1 ? argv[1] : ".";
   if (!stage.begin(now_ms, 12345)) return 1;
