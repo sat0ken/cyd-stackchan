@@ -1,6 +1,6 @@
 // ESP32-2432S028R (CYD) に複数のスタックチャンの顔を並べて表示するファーム
-//   顔をタップ   : 表情を切り替えてひとこと話す
-//   顔を長押し   : その顔だけ全画面表示 / もう一度長押しで戻る
+//   顔にタッチ   : その顔がびっくりし、ほかの顔はタッチした場所を向く (指を追いかける)
+//   ダブルタップ : その顔だけ全画面表示 / もう一度ダブルタップで戻る
 //   BOOTボタン   : 4人(前半) → 4人(後半) → 9人 と画面を切り替える
 #include <Arduino.h>
 #include "CydDisplay.hpp"
@@ -10,27 +10,28 @@ static cyd::Display display;
 static faces::Stage stage;
 
 static void pollTouch(uint32_t now) {
-  constexpr uint32_t kLongMs = 600, kReleaseMs = 50;
-  static bool down = false, handled = false;
-  static uint32_t since = 0, lastSeen = 0;
-  static int x = 0, y = 0;
+  constexpr uint32_t kReleaseMs = 50, kDoubleTapMs = 350;
+  constexpr int kDoubleTapDistance = 50;
+  static bool down = false, ignore = false, canDouble = false;
+  static uint32_t lastSeen = 0;
+  static int startX = 0, startY = 0;
 
-  int tx, ty;
-  if (display.getTouch(&tx, &ty)) {
-    lastSeen = now;
+  int x, y;
+  if (display.getTouch(&x, &y)) {
     if (!down) {
       down = true;
-      handled = false;
-      since = now;
-      x = tx;
-      y = ty;
-    } else if (!handled && now - since >= kLongMs) {
-      handled = true;
-      stage.longPress(x, y);
+      // 1回目を離してすぐ同じ場所に触れたらダブルタップ
+      ignore = canDouble && now - lastSeen <= kDoubleTapMs &&
+               abs(x - startX) + abs(y - startY) <= kDoubleTapDistance;
+      canDouble = !ignore;
+      startX = x;
+      startY = y;
+      if (ignore) stage.toggleSolo(x, y);
     }
+    lastSeen = now;
+    if (!ignore) stage.touch(x, y, now);
   } else if (down && now - lastSeen >= kReleaseMs) {  // 一瞬の接触切れは無視
     down = false;
-    if (!handled) stage.tap(x, y, now);
   }
 }
 

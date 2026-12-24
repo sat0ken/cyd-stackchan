@@ -41,25 +41,51 @@ static void save(const char* name) {
   fclose(f);
 }
 
+static void check(bool ok, const char* what) {
+  if (!ok) { printf("NG: %s\n", what); exit(1); }
+}
+static void hold(int x, int y, int ms) {
+  for (int t = 0; t < ms; t += 50) { stage.touch(x, y, now_ms); run(50); }
+}
+// (x, y) に触れて、触れた顔だけが驚き、ほかは全員そちらを向くことを確かめる
+static void checkTouch(int n, int col, int row) {
+  hold(320 * (2 * col + 1) / (2 * n), 240 * (2 * row + 1) / (2 * n), 800);
+  for (int s = 0; s < n * n; ++s) {
+    const faces::Pose& p = stage.poseAt(s);
+    const int dx = col - s % n, dy = row - s / n;
+    check(p.surprised == (dx == 0 && dy == 0), "only the touched face is surprised");
+    auto toward = [](float v, int d) { return d == 0 ? fabsf(v) < 0.1f : v * d > 0.5f; };
+    check(toward(p.turnH, dx) && toward(p.turnV, dy), "others turn to the touched place");
+  }
+}
+
 int main(int argc, char** argv) {
   dir = argc > 1 ? argv[1] : ".";
   if (!stage.begin(now_ms, 12345)) return 1;
   run(1000); save("view1");
-  stage.tap(240, 60, now_ms); run(200); save("view1_tap");
-  stage.nextView(); run(500); save("view2");
-  stage.tap(80, 180, now_ms); run(900); save("view2_tap");
-  stage.nextView(); run(500); save("view3");
-  for (int i = 0; i < 9; ++i) stage.tap(i % 3 * 107 + 50, i / 3 * 80 + 40, now_ms);
-  run(900);
-  const char* n[] = {"happy", "angry", "sad", "doubt", "sleepy"};
-  for (int e = 0; e < 5; ++e) {
-    save((std::string("exp_") + n[e]).c_str());
-    for (int i = 0; i < 9; ++i) stage.tap(i % 3 * 107 + 50, i / 3 * 80 + 40, now_ms);
-    run(900);
+  for (int s = 0; s < 4; ++s) checkTouch(2, s % 2, s / 2);
+  hold(240, 60, 800); save("touch2x2");
+  run(2500);
+  for (int s = 0; s < 4; ++s) {
+    const faces::Pose& p = stage.poseAt(s);
+    check(!p.surprised && fabsf(p.turnH) < 0.05f && fabsf(p.turnV) < 0.05f,
+          "faces return to normal after release");
   }
-  stage.longPress(280, 200); run(300); save("solo");
-  stage.longPress(10, 10);
-  if (stage.tileCount() != 9) { puts("NG: long press did not return"); return 1; }
+  stage.nextView(); run(500); save("view2");
+  stage.nextView(); run(500); save("view3");
+  for (int s = 0; s < 9; ++s) checkTouch(3, s % 3, s / 3);
+  hold(160, 120, 800); save("touch_center");
+  hold(300, 220, 800); save("touch_corner");
+  stage.toggleSolo(160, 120); run(300); check(stage.tileCount() == 1, "solo");
+  hold(160, 120, 800); save("solo_touch");
+  stage.toggleSolo(10, 10); check(stage.tileCount() == 9, "back from solo");
+  if (argc > 2) {  // 動きの確認用: 指を動かしながら連番で保存
+    for (int i = 0; i < 60; ++i) {
+      const float a = i * 0.105f;
+      hold(160 + 125 * cosf(a), 120 + 90 * sinf(a), 50);
+      char f[16]; snprintf(f, sizeof f, "drag%02d", i); save(f);
+    }
+  }
   run(120000);  // 2分ぶん動かして破綻しないか見る
   save("after2min");
   puts("OK");

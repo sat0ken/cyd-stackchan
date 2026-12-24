@@ -10,11 +10,11 @@ ESP32-2432S028R(通称 CYD / Cheap Yellow Display、2.8インチ)に、複数の
 
 | 操作 | 動き |
 |---|---|
-| 顔をタップ | 表情が切り替わり、ひとこと話す |
-| 顔を長押し(0.6秒) | その顔だけ全画面表示。もう一度長押しで戻る |
+| 顔にタッチ | その顔がびっくりする。ほかの顔はタッチした場所を向き、指を動かすと追いかける |
+| 顔をダブルタップ | その顔だけ全画面表示。もう一度ダブルタップで戻る |
 | 背面の BOOT ボタン | 4人(1〜4番) → 4人(5〜8番) → 9人 の順に切り替え |
 
-顔は9つとも、スタックチャン公式ライブラリ [m5stack-avatar](https://github.com/stack-chan/m5stack-avatar) の標準の顔(`Face`)です。背景色とセリフで見分けられます。
+顔は9つとも、スタックチャン公式ライブラリ [m5stack-avatar](https://github.com/stack-chan/m5stack-avatar) の標準の顔(`Face`)です。背景色と、驚いた時の声が違います。
 
 - 1〜4番: 黒・オレンジ・ミント・ピンク
 - 5〜8番: 青・クリーム・ラベンダー・赤
@@ -50,7 +50,7 @@ esptool --chip esp32 write-flash 0x0 cyd-stackchan-cyd.bin
 
 ## カスタマイズ
 
-- 色・タップ時のセリフ: `src/Characters.hpp` の `kCharacters`(9人を前提に画面を組んでいるので、数を変えるときは `src/Stage.hpp` の `nextView` / `charAt` も直してください)
+- 色・驚いた時の声: `src/Characters.hpp` の `kCharacters`(9人を前提に画面を組んでいるので、数を変えるときは `src/Stage.hpp` の `nextView` / `charAt` も直してください)
 - おしゃべりのセリフ: `src/Stage.hpp` の `lines`
 - ピン番号・タッチ補正値: `src/CydDisplay.hpp`
 

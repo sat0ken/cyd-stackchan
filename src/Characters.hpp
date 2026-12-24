@@ -19,25 +19,27 @@ struct Pose {
   float breath = 0;            // -1..1
   float eyeOpen = 1;           // 0..1
   float mouth = 0;             // 0..1
-  float gazeV = 0, gazeH = 0;  // -1..1
+  float gazeV = 0, gazeH = 0;  // -1..1 目線
+  float turnV = 0, turnH = 0;  // -1..1 顔全体の向き
+  bool surprised = false;
 };
 
 struct Character {
   uint32_t bg, main;  // 背景と顔の色 0xRRGGBB
-  const char* hello;  // タップした時のひとこと
+  const char* cry;    // タッチされて驚いた時の声
 };
 
 // 先頭4つが起動時の2x2画面、5〜8番目が2ページ目、9つ全部が3x3画面に並ぶ
 constexpr Character kCharacters[] = {
-    {0x000000, 0xFFFFFF, "こんにちは"},  // 黒
-    {0xFF9A1F, 0x2A1400, "やっほー"},    // オレンジ
-    {0x8FE8C8, 0x0B3B30, "げんき？"},    // ミント
-    {0xFFB3CC, 0x5A1030, "あそぼう"},    // ピンク
-    {0x2456C8, 0xFFFFFF, "はーい"},      // 青
-    {0xFFF0CC, 0x3A2418, "おはよう"},    // クリーム
-    {0xC4B2F0, 0x33235C, "うふふ"},      // ラベンダー
-    {0xC8322E, 0xFFFFFF, "おーい"},      // 赤
-    {0xFFD84A, 0x33260A, "きらーん"},    // 黄
+    {0x000000, 0xFFFFFF, "わっ！"},  // 黒
+    {0xFF9A1F, 0x2A1400, "ひゃっ！"},    // オレンジ
+    {0x8FE8C8, 0x0B3B30, "うわっ！"},    // ミント
+    {0xFFB3CC, 0x5A1030, "きゃっ！"},    // ピンク
+    {0x2456C8, 0xFFFFFF, "おっと！"},    // 青
+    {0xFFF0CC, 0x3A2418, "えっ！？"},    // クリーム
+    {0xC4B2F0, 0x33235C, "びくっ！"},    // ラベンダー
+    {0xC8322E, 0xFFFFFF, "おおっ！"},    // 赤
+    {0xFFD84A, 0x33260A, "ひゃー！"},    // 黄
 };
 constexpr int kCharacterCount = sizeof(kCharacters) / sizeof(kCharacters[0]);
 
@@ -60,9 +62,12 @@ class Artist {
                               m5avatar::BatteryIconStatus::invisible, 0, nullptr);
     const int dy = p.breath * 3;
     // 標準の顔の眉は高さ0 (非表示) なので描かない
-    mouth_.draw(&c, BoundingRect(148 + dy, 163), &ctx);
-    eyeR_.draw(&c, BoundingRect(93 + dy, 90), &ctx);
-    eyeL_.draw(&c, BoundingRect(96 + dy, 230), &ctx);
+    // 横や上下を向く時は顔ごと寄せる。目を口より大きく動かすと振り向いて見える
+    const int ex = p.turnH * 44, ey = p.turnV * 30 + dy;
+    const int mx = p.turnH * 34, my = p.turnV * 22 + dy;
+    mouth_.draw(&c, BoundingRect(148 + my, 163 + mx), &ctx);
+    (p.surprised ? wideR_ : eyeR_).draw(&c, BoundingRect(93 + ey, 90 + ex), &ctx);
+    (p.surprised ? wideL_ : eyeL_).draw(&c, BoundingRect(96 + ey, 230 + ex), &ctx);
     if (effect) effect_.draw(&c, BoundingRect(0, 0), &ctx);
   }
 
@@ -70,6 +75,7 @@ class Artist {
   m5avatar::ColorPalette palette_;
   m5avatar::Mouth mouth_{50, 90, 4, 60};
   m5avatar::Eye eyeR_{8, false}, eyeL_{8, true};
+  m5avatar::Eye wideR_{16, false}, wideL_{16, true};  // 驚いて見開いた目
   m5avatar::Effect effect_;
 };
 

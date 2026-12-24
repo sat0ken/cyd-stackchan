@@ -35,22 +35,22 @@ class Stage {
     view_ = (view_ + 1) % 3;
     stopTalk();
   }
-  void tap(int x, int y, uint32_t now) {
-    const int id = hit(x, y);
-    if (id < 0) return;
-    Actor& a = actors_[id];
-    static constexpr Expression order[] = {
-        Expression::Neutral, Expression::Happy, Expression::Angry,
-        Expression::Sad, Expression::Doubt, Expression::Sleepy};
-    int i = 0;
-    while (order[i] != a.pose.exp) ++i;
-    a.pose.exp = order[(i + 1) % 6];
-    a.nextMood = now + 8000;
-    a.jumpAt = now;
-    a.jumping = true;
-    startTalk(id, kCharacters[id].hello, now, 1800);
+  // 触れている間、毎フレーム呼ぶ。触れた顔は驚き、ほかの顔は触れた場所を向く
+  void touch(int x, int y, uint32_t now) {
+    touchX_ = std::clamp(x, 0, kScreenW - 1);
+    touchY_ = std::clamp(y, 0, kScreenH - 1);
+    const int id = hit(touchX_, touchY_);
+    if (!attending_ || id != touched_) {  // 触れ始め、または指が別の顔へ移った
+      touched_ = id;
+      actors_[id].jumpAt = now;
+      actors_[id].jumping = true;
+      speaker_ = id;
+      text_ = kCharacters[id].cry;
+    }
+    attending_ = true;
+    attendEnd_ = now + kAfterTouchMs;
   }
-  void longPress(int x, int y) {  // 1つを全画面に / もう一度で戻る
+  void toggleSolo(int x, int y) {  // 1つを全画面に / もう一度で戻る
     solo_ = solo_ >= 0 ? -1 : hit(x, y);
     stopTalk();
   }
@@ -67,7 +67,12 @@ class Stage {
         a.blinking = true;
         a.nextBlink = now + 2200 + rnd(3500);
       }
+      // タッチへの反応中は、普段の表情やまばたきを止めて注目する
+      a.pose.surprised = attending_ && id == touched_;
+      a.pose.exp = attending_ ? Expression::Neutral : a.mood;
+
       a.pose.eyeOpen = 1;
+      if (attending_) a.blinking = false;
       if (a.blinking) {
         const int t = now - a.blinkAt;  // 80ms閉じ → 120ms静止 → 100ms開く
         if (t < 80) a.pose.eyeOpen = 1 - t / 80.0f;
@@ -81,25 +86,37 @@ class Stage {
         a.gazeH = frand() * 2 - 1;
         a.nextGaze = now + 600 + rnd(2200);
       }
-      float gv = a.gazeV, gh = a.gazeH;
-      if (speaker_ >= 0 && id != speaker_) lookAt(id, speaker_, gv, gh);
+      float gv = a.gazeV, gh = a.gazeH, tv = 0, th = 0;
+      if (a.pose.surprised) {
+        gv = gh = 0;
+      } else if (attending_) {
+        lookAtTouch(id, tv, th);
+        gv = tv;
+        gh = th;
+      } else if (speaker_ >= 0 && id != speaker_) {
+        lookAt(id, speaker_, gv, gh);
+      }
+      a.pose.turnV += (tv - a.pose.turnV) * 0.35f;
+      a.pose.turnH += (th - a.pose.turnH) * 0.35f;
       a.pose.gazeV += (gv - a.pose.gazeV) * 0.35f;
       a.pose.gazeH += (gh - a.pose.gazeH) * 0.35f;
 
       if (due(now, a.nextMood)) {
-        if (a.pose.exp == Expression::Neutral) {
+        if (a.mood == Expression::Neutral) {
           static constexpr Expression moods[] = {
               Expression::Happy, Expression::Happy, Expression::Doubt,
               Expression::Sleepy, Expression::Sad, Expression::Angry};
-          a.pose.exp = moods[rnd(6)];
+          a.mood = moods[rnd(6)];
           a.nextMood = now + 2500 + rnd(2500);
         } else {
-          a.pose.exp = Expression::Neutral;
+          a.mood = Expression::Neutral;
           a.nextMood = now + 5000 + rnd(9000);
         }
       }
 
-      if (id == speaker_) {
+      if (a.pose.surprised) {
+        a.mouthTarget = 0.7f;  // 口を開けたまま固まる
+      } else if (id == speaker_) {
         if (due(now, a.nextSyllable)) {
           a.mouthTarget = a.mouthTarget > 0.3f ? frand() * 0.2f : 0.45f + frand() * 0.55f;
           a.nextSyllable = now + 70 + rnd(90);
@@ -121,6 +138,7 @@ class Stage {
 
   // ---- 描画 ----
   int tileCount() const { return grid() * grid(); }
+  const Pose& poseAt(int slot) const { return actors_[charAt(slot)].pose; }
 
   // slot番目の顔を描き、kStripH 行ずつ push(x, y, w, h, pixels) に渡す。
   // pixels はバイト順を入れ替えた RGB565 (液晶へそのままDMA転送できる形)。
@@ -152,9 +170,11 @@ class Stage {
 
  private:
   static constexpr int kStripH = 16;
+  static constexpr uint32_t kAfterTouchMs = 900;  // 指を離してから普段に戻るまで
 
   struct Actor {
     Pose pose;
+    Expression mood = Expression::Neutral;
     float phase = 0, gazeV = 0, gazeH = 0, mouthTarget = 0, lift = 0;
     uint32_t nextBlink = 0, blinkAt = 0, nextGaze = 0, nextMood = 0;
     uint32_t nextSyllable = 0, jumpAt = 0;
@@ -197,6 +217,15 @@ class Stage {
     v = std::clamp(b / n - a / n, -1, 1);
   }
 
+  // 顔の中心から見たタッチ位置の方向。顔1つ分以上離れていれば最大まで向く
+  void lookAtTouch(int id, float& v, float& h) const {
+    const int s = slotOf(id), n = grid();
+    if (s < 0) return;
+    const float w = kScreenW / (float)n, t = kScreenH / (float)n;
+    h = std::clamp((touchX_ - (s % n + 0.5f) * w) / w, -1.0f, 1.0f);
+    v = std::clamp((touchY_ - (s / n + 0.5f) * t) / t, -1.0f, 1.0f);
+  }
+
   // ---- 会話: 画面に出ている顔が順番にしゃべり、ほかの顔はそちらを見る ----
   void startTalk(int id, const char* text, uint32_t now, uint32_t ms) {
     speaker_ = id;
@@ -206,8 +235,14 @@ class Stage {
   void stopTalk() {
     speaker_ = -1;
     text_ = nullptr;
+    attending_ = false;
   }
   void updateTalk(uint32_t now) {
+    if (attending_) {
+      if (!due(now, attendEnd_)) return;
+      stopTalk();
+      nextTalk_ = now + 700 + rnd(1800);
+    }
     if (speaker_ >= 0) {
       if (due(now, talkEnd_)) {
         lastSpeaker_ = speaker_;
@@ -287,6 +322,9 @@ class Stage {
   int flip_ = 0, view_ = 0, solo_ = -1;
   int speaker_ = -1, lastSpeaker_ = -1;
   const char* text_ = nullptr;
+  bool attending_ = false;  // タッチに反応している間 true
+  int touched_ = -1, touchX_ = 0, touchY_ = 0;
+  uint32_t attendEnd_ = 0;
   uint32_t talkEnd_ = 0, nextTalk_ = 0, rng_ = 1;
 };
 
