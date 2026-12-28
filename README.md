@@ -20,6 +20,12 @@ ESP32-2432S028R(通称 CYD / Cheap Yellow Display、2.8インチ)に、複数の
 - 5〜8番: 青・クリーム・ラベンダー・赤
 - 9番: 黄
 
+## ケース
+
+スタックチャン公式の台座に傾けて載せる、3Dプリント用のケースがあります。印刷データと組み立て方は [`case/`](case/README.md) を見てください。
+
+![ケース](docs/case.png)
+
 ## 書き込み方
 
 [PlatformIO](https://platformio.org/) を使います。CYD を USB でつないで、次を実行します。
@@ -67,10 +73,12 @@ esptool --chip esp32 write-flash 0x0 cyd-stackchan-cyd.bin
 | `src/TouchFilter.hpp` | タッチICとの通信手順と、触れているかどうかの判定 |
 | `src/Characters.hpp` | 顔の色の一覧と、公式パーツの描画 |
 | `src/Stage.hpp` | レイアウト、会話、表情、縮小描画 |
+| `case/` | ケースの印刷データ(3MF / STL / STEP) |
 | `tools/preview/` | 同じ描画コードを PC で動かして画像に書き出す確認用ツール |
 
 ## 利用しているもの
 
 - m5stack-avatar (MIT, Shinya Ishikawa)
+- ケースの台座 `feet_SG90`: [stack-chan](https://github.com/stack-chan/stack-chan) (Apache License 2.0)
 - M5GFX / M5Unified (MIT, M5Stack)
 - ピン定義、ILI9341 初期化コマンド、タッチの判定式: LovyanGFX (FreeBSD License, lovyan03)
